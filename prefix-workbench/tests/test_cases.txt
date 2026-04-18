@@ -1,0 +1,136 @@
+===================================================================
+  VARIANT 5: PREFIX EXPRESSION WORKBENCH — TEST CASES
+===================================================================
+
+VALID TEST CASES
+------------------------------------------------------------------
+
+Test V1: Simple arithmetic
+  Input:   (+ 3 4)
+  Tokens:  LPAREN  PLUS  INTEGER(3)  INTEGER(4)  RPAREN  EOF
+  AST:     Program
+             BinaryOp(+)
+               IntLiteral(3)
+               IntLiteral(4)
+  Expected result: PASS
+
+Test V2: Nested arithmetic
+  Input:   (* (+ 1 2) 5)
+  Tokens:  LPAREN STAR LPAREN PLUS INTEGER(1) INTEGER(2) RPAREN INTEGER(5) RPAREN EOF
+  AST:     Program
+             BinaryOp(*)
+               BinaryOp(+)
+                 IntLiteral(1)
+                 IntLiteral(2)
+               IntLiteral(5)
+  Expected result: PASS
+
+Test V3: Deeply nested subtraction
+  Input:   (- (* 4 5) (+ 2 3))
+  AST:     Program
+             BinaryOp(-)
+               BinaryOp(*)
+                 IntLiteral(4)
+                 IntLiteral(5)
+               BinaryOp(+)
+                 IntLiteral(2)
+                 IntLiteral(3)
+  Expected result: PASS
+
+Test V4: Let binding
+  Input:   (let x 10)
+  AST:     Program
+             LetExpr(name=x)
+               IntLiteral(10)
+  Expected result: PASS
+
+Test V5: Multi-expression program with let and use
+  Input:   (let x 10) (+ x 3)
+  AST:     Program
+             LetExpr(name=x)
+               IntLiteral(10)
+             BinaryOp(+)
+               Identifier(x)
+               IntLiteral(3)
+  Expected result: PASS
+
+Test V6: Boolean literals
+  Input:   true
+  AST:     Program
+             BoolLiteral(true)
+  Expected result: PASS
+
+Test V7: Boolean binary operator
+  Input:   (and true false)
+  AST:     Program
+             BoolBinaryOp(and)
+               BoolLiteral(true)
+               BoolLiteral(false)
+  Expected result: PASS
+
+Test V8: Boolean unary not
+  Input:   (not true)
+  AST:     Program
+             BoolUnaryOp(not)
+               BoolLiteral(true)
+  Expected result: PASS
+
+Test V9: Comparison
+  Input:   (< 3 5)
+  AST:     Program
+             CompareOp(<)
+               IntLiteral(3)
+               IntLiteral(5)
+  Expected result: PASS
+
+Test V10: Mixed numeric and logical (optional extension)
+  Input:   (and (< 2 3) (not false))
+  AST:     Program
+             BoolBinaryOp(and)
+               CompareOp(<)
+                 IntLiteral(2)
+                 IntLiteral(3)
+               BoolUnaryOp(not)
+                 BoolLiteral(false)
+  Expected result: PASS
+
+------------------------------------------------------------------
+INVALID TEST CASES
+------------------------------------------------------------------
+
+Test I1: Missing closing parenthesis
+  Input:   (+ 3 4
+  Expected: Syntax error — expected RPAREN but found EOF
+
+Test I2: Unknown operator after '('
+  Input:   (% 3 4)
+  Expected: Lexical error — unexpected character '%'
+            Then: Syntax error — expected an operator after '('
+
+Test I3: Too few operands
+  Input:   (+ 3)
+  Expected: Syntax error — unexpected token ')' — expected an expression
+  Explanation: After parsing IntLiteral(3), the parser tries to parse
+               the second operand but finds ')' which is not a valid expr start.
+
+Test I4: let without identifier
+  Input:   (let 10 5)
+  Expected: Syntax error — expected IDENTIFIER but found '10'
+
+Test I5: Nested expression missing inner close
+  Input:   (* (+ 1 2 5)
+  Expected: Syntax error — expected RPAREN but found INTEGER
+  Explanation: (+ 1 2) is valid, then '5' is another expr, then ')' closes *,
+               but that is missing → EOF error.
+
+Test I6: Bare operator (not inside parens)
+  Input:   + 3 4
+  Expected: Syntax error — unexpected token '+' — expected an expression
+
+Test I7: Empty parentheses
+  Input:   ()
+  Expected: Syntax error — expected an operator after '(' but found ')'
+
+Test I8: let with no value
+  Input:   (let x)
+  Expected: Syntax error — unexpected token ')' — expected an expression

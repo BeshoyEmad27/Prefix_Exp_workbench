@@ -1,0 +1,143 @@
+===================================================================
+  DESIGN REPORT — Prefix Expression Workbench (Variant 5)
+===================================================================
+
+1. LANGUAGE OVERVIEW
+---------------------
+The Prefix Expression Language (PEL) is a minimal, LISP-inspired language
+where every operation is written in prefix notation: the operator comes first,
+then its operands, all enclosed in parentheses.
+
+  Infix:  3 + 4      →  Prefix:  (+ 3 4)
+  Infix:  (1+2) * 5  →  Prefix:  (* (+ 1 2) 5)
+
+This design eliminates all precedence ambiguity — the structure of the expression
+is entirely determined by the parentheses. There is no need for an operator
+precedence table. The grammar maps perfectly to a recursive-descent parser.
+
+2. TOKEN SPECIFICATION
+-----------------------
+Category      Token Type    Examples / Pattern
+──────────    ──────────    ───────────────────────────
+Delimiter     LPAREN        (
+              RPAREN        )
+Arith. op     PLUS          +
+              MINUS         -
+              STAR          *
+              SLASH         /
+Compare op    LT            <
+              GT            >
+              EQ            =
+Literal       INTEGER       0  42  100    [0-9]+
+              TRUE          true
+              FALSE         false
+Keyword       LET           let
+              AND           and
+              OR            or
+              NOT           not
+Name          IDENTIFIER    x  myVar  _count   [a-zA-Z_][a-zA-Z0-9_]*
+Sentinel      EOF           (synthetic, no source text)
+Error         ERROR         (emitted on unrecognised character)
+
+Note: Keywords and identifiers share the same lexical pattern; the scanner
+disambiguates AFTER collecting the full word by consulting a keyword table.
+
+3. GRAMMAR (EBNF)
+------------------
+  program     ::= expr* EOF
+
+  expr        ::= atom
+               | '(' arith_op  expr expr ')'
+               | '(' compare_op expr expr ')'
+               | '(' 'and'     expr expr ')'
+               | '(' 'or'      expr expr ')'
+               | '(' 'not'     expr      ')'
+               | '(' 'let'     IDENTIFIER expr ')'
+
+  atom        ::= INTEGER | 'true' | 'false' | IDENTIFIER
+
+  arith_op    ::= '+' | '-' | '*' | '/'
+  compare_op  ::= '<' | '>' | '='
+
+The grammar is LL(1) — every alternative can be determined by looking at
+exactly one token of lookahead:
+  • If current = LPAREN  →  compound form; peek at next token for operator kind
+  • If current = INTEGER / TRUE / FALSE / IDENTIFIER  →  atom
+  No ambiguity exists anywhere in the grammar.
+
+4. SCANNER DESIGN
+------------------
+• Single-pass, character-by-character (no regex, no split).
+• Whitespace is silently consumed; it never forms a token.
+• Multi-digit integers are collected by extending a buffer while the next
+  character is a digit (maximal munch).
+• Identifiers and keywords are collected the same way; then a lookup in a
+  static HashMap resolves the exact token type.
+• Line and column counters are maintained character-by-character, giving
+  every token a precise source location for error messages.
+• Lexical errors emit an ERROR token and continue scanning (recovery).
+
+5. PARSER DESIGN
+------------------
+• Handwritten recursive descent. Each grammar nonterminal = one method.
+• One token of lookahead (current token) is sufficient for all decisions.
+• After matching LPAREN, the operator token is inspected to dispatch to
+  the correct subtree-building code.
+• Errors throw ParseException immediately (fail-fast). The exception
+  message includes line, column, and a human-readable description.
+• The parser never evaluates — it only constructs tree nodes.
+
+6. AST DESIGN
+--------------
+Each language construct maps to a distinct Node subclass:
+
+  IntLiteral    — integer leaf
+  BoolLiteral   — boolean leaf
+  Identifier    — variable name leaf
+  BinaryOp      — arithmetic with operator field + left/right children
+  CompareOp     — comparison with operator field + left/right children
+  BoolBinaryOp  — "and"/"or" with operator field + left/right children
+  BoolUnaryOp   — "not" with single child
+  LetExpr       — variable binding with name + value child
+  Program       — root node; list of top-level expressions
+
+The AST is purely structural. It carries no evaluation result.
+It can be traversed for pretty-printing, type-checking, or code generation
+without changing the class definitions.
+
+7. ERROR HANDLING
+------------------
+Lexical errors: unknown character → ERROR token + error message collected.
+  Scanner continues to next character (recovery by skipping).
+
+Syntax errors: unexpected token → ParseException thrown immediately.
+  Main.java catches it, prints the message, and does NOT crash.
+
+Error messages always include: stage, line, column, what was expected, what was found.
+
+8. DESIGN CHOICES AND TRADE-OFFS
+----------------------------------
+Choice: Fail-fast parsing (vs. error recovery)
+  Rationale: For a teaching front-end, clear precise messages on the first
+  error are more valuable than attempting to parse further and producing
+  confusing cascaded errors.
+
+Choice: AST nodes as static inner classes of Node
+  Rationale: Keeps the entire type hierarchy in one file; makes it impossible
+  to add node kinds outside the file (sealed hierarchy).
+
+Choice: Keyword disambiguation after identifier scanning
+  Rationale: This is the standard industry technique and avoids maintaining
+  separate scanner states for every keyword.
+
+Choice: No evaluation in the AST
+  Rationale: The project scope is the FRONT END only. Mixing evaluation into
+  the AST would obscure the parser/AST design and go beyond the spec.
+
+9. LIMITATIONS
+---------------
+• Division by zero is not a front-end concern and is not detected.
+• Variable scoping is not tracked — identifiers are parsed but not resolved.
+• Only binary arithmetic/comparison; no unary minus (could be added easily).
+• No string or character literals.
+===================================================================
