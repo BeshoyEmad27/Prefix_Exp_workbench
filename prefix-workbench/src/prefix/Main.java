@@ -1,6 +1,7 @@
 package prefix;
 
 import java.util.List;
+
 import prefix.ast.Node;
 import prefix.lexer.Scanner;
 import prefix.lexer.Token;
@@ -18,7 +19,6 @@ import prefix.parser.Parser;
  *
  * Usage:
  *   java prefix.Main                   (interactive REPL mode)
- *   java prefix.Main "expr"            (single expression from command line)
  *
  * The pipeline is intentionally split into visible stages so each stage
  * can be tested and inspected independently — a requirement of the project spec.
@@ -26,11 +26,7 @@ import prefix.parser.Parser;
 public class Main {
 
     public static void main(String[] args) {
-        if (args.length > 0) {
-            // ---- Single expression mode ----
-            String source = String.join(" ", args);
-            runPipeline(source);
-        } else {
+  
             // ---- Interactive REPL mode ----
             System.out.println("==============================================");
             System.out.println("  Prefix Expression Workbench  (REPL mode)  ");
@@ -50,7 +46,7 @@ public class Main {
             }
             System.out.println("Goodbye.");
         }
-    }
+    // }
 
     // ------------------------------------------------------------------ //
 
